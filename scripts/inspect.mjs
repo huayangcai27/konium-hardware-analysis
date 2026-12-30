@@ -4,14 +4,16 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const cli = process.env.KONIUM_CLI && resolve(process.env.KONIUM_CLI);
+import {ensureCli} from './runtime.mjs';
+let cli;
 const script = fileURLToPath(new URL('./sheet.js', import.meta.url));
 const {values:opt, positionals:inputs} = parseArgs({allowPositionals:true,options:{
   part:{type:'string'}, pin:{type:'string'}, net:{type:'string'},
-  json:{type:'boolean'}, all:{type:'boolean'}, help:{type:'boolean'}
+  json:{type:'boolean'}, all:{type:'boolean'}, help:{type:'boolean'}, runtime:{type:'boolean'}
 }});
-if(opt.help || !inputs.length){
+if(opt.help || (!inputs.length && !opt.runtime)){
   console.log('node inspect.mjs FILE.SchDoc|PROJECT.PrjPcb [...] [--part U1,R1] [--pin 1,2] [--net +3V3] [--all] [--json]');
+  console.log('Use --runtime alone to prepare Node and Konium CLI and print their paths as JSON.');
   process.exit(opt.help ? 0 : 2);
 }
 function call(...args){
@@ -40,7 +42,6 @@ function decode(log){
 const filters=['part','pin','net'].filter(k=>opt[k]!==undefined);
 function inspect(input){
   const path=resolve(input);
-  if(!/\.(schdoc|prjpcb)$/i.test(path)||!existsSync(path)) throw Error('Expected existing .SchDoc or .PrjPcb');
   const info=call('info',path).trim();
   const summary=info.split(/\r?\n/).find(s=>s.startsWith('Schematic:'));
   if(!summary) throw Error('Missing schematic summary: '+info.slice(-400));
@@ -98,7 +99,18 @@ function show(r){
   if(r.unmatched.length) console.log('UNMATCHED',r.unmatched.join(' '));
 }
 try{
-  if(!cli || !existsSync(cli)) throw Error('Set KONIUM_CLI to the local konium-cli.mjs');
+  if(Number(process.versions.node.split('.')[0])<22) throw Error('Node.js 22+ required. Use inspect.ps1 or inspect.sh.');
+  if(opt.runtime && inputs.length) throw Error('Use --runtime without design files');
+  for(const file of inputs) {
+    if(!/\.(schdoc|prjpcb)$/i.test(file)||!existsSync(file)) throw Error('Expected existing .SchDoc or .PrjPcb: '+file);
+  }
+  cli=ensureCli();
+  if(opt.runtime){
+    const version=call('--help').split(/\r?\n/).find(s=>s.includes('Konium Designer'));
+    if(!version) throw Error('Unexpected Konium CLI help output');
+    console.log(JSON.stringify({node:process.execPath,nodeVersion:process.version,cli,version}));
+    process.exit(0);
+  }
   const results=inputs.map(inspect);
   if(opt.json) console.log(JSON.stringify(results));
   else results.forEach(show);

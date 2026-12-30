@@ -12,3 +12,4 @@ konium-cli.mjs
 *.json
 outputs/
 work/
+scripts/konium-path.txt
