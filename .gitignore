@@ -1,0 +1,14 @@
+# Local dependencies and private designs
+node_modules/
+.env*
+konium-cli.mjs
+*.[Ss][Cc][Hh][Dd][Oo][Cc]
+*.[Pp][Cc][Bb][Dd][Oo][Cc]
+*.[Pp][Rr][Jj][Pp][Cc][Bb]
+*.NET
+*.net
+*.pdf
+*.zip
+*.json
+outputs/
+work/
